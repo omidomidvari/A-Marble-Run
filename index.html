@@ -1,0 +1,83 @@
+#!/bin/sh
+# Run with: curl -sL https://github.io | sh
+
+awk '
+BEGIN {
+  srand()
+  W = 42; TH = 1800; VH = 20
+  split("\033[31m \033[32m \033[33m \033[34m \033[35m \033[36m", col, " ")
+  RESET = "\033[0m"; CLEAR = "\033[2J\033[H"
+
+  for (i = 1; i <= 6; i++) {
+    mx[i] = 4 + i * 5; my[i] = 1
+    mvx[i] = (rand() > 0.5) ? 1 : -1
+  }
+
+  for (y = 4; y < TH - 4; y += 3) {
+    off = (y % 6 == 4) ? 2 : 0
+    for (x = 3 + off; x < W - 3; x += 4) {
+      obs[x "," y] = (rand() > 0.85) ? "O" : "^"
+    }
+  }
+
+  printf "\033[?25l"
+  winner = 0
+
+  for (step = 1; step <= 9000; step++) {
+    leadY = 1
+    for (i = 1; i <= 6; i++) if (my[i] > leadY) leadY = my[i]
+
+    for (i = 1; i <= 6; i++) {
+      if (winner) break
+      chance = ((leadY - my[i]) > 12) ? 0.55 : 0.22
+      if (rand() < chance) my[i]++
+      mx[i] += mvx[i]
+
+      if (mx[i] <= 1) { mx[i] = 1; mvx[i] = 1 }
+      if (mx[i] >= W - 2) { mx[i] = W - 2; mvx[i] = -1 }
+
+      k = mx[i] "," my[i]
+      if (k in obs) {
+        mvx[i] = (rand() > 0.5) ? 1 : -1
+        mx[i] += mvx[i]
+        if (mx[i] < 1) mx[i] = 1
+        if (mx[i] > W - 2) mx[i] = W - 2
+        if (obs[k] == "O" && my[i] > 4) my[i] -= 3
+        else if (rand() > 0.65 && my[i] > 2) my[i]--
+      }
+
+      if (my[i] >= TH - 1) { my[i] = TH - 1; winner = i }
+    }
+
+    camStart = leadY - int(VH / 2)
+    if (camStart < 0) camStart = 0
+    if (camStart > TH - VH) camStart = TH - VH
+
+    secs = int(step / 15)
+    printf "%s   🏁 10-MIN MARBLE RACE (%02d:%02d) 🏁\n", CLEAR, int(secs/60), secs%60
+
+    for (r = 0; r < VH; r++) {
+      wy = camStart + r
+      line = "|"
+      for (x = 1; x < W - 1; x++) {
+        ch = " "
+        if (wy == TH - 1) ch = "="
+        else if ((x "," wy) in obs) ch = obs[x "," wy]
+        for (i = 1; i <= 6; i++) {
+          if (mx[i] == x && my[i] == wy) ch = col[i] "●" RESET
+        }
+        line = line ch
+      }
+      print line "|"
+    }
+
+    if (winner) {
+      printf "\n  🏆 Marble #%d WINS!\n\033[?25h", winner
+      exit
+    } else {
+      printf "\n  Depth: %dm / %dm (Ctrl+C to quit)\n", leadY, TH
+    }
+    system("sleep 0.066")
+  }
+  printf "\033[?25h"
+}'
