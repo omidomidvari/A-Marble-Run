@@ -1,15 +1,15 @@
-#!/bin/sh
-# Run with: curl -sL https://github.io | sh
+#!/data/data/com.termux/files/usr/bin/bash
+# Works on Termux, Mac, and Linux: curl -sL https://github.io | bash
 
 awk '
 BEGIN {
   srand()
-  W = 42; TH = 1800; VH = 20
+  W = 36; TH = 1800; VH = 14
   split("\033[31m \033[32m \033[33m \033[34m \033[35m \033[36m", col, " ")
   RESET = "\033[0m"; CLEAR = "\033[2J\033[H"
 
   for (i = 1; i <= 6; i++) {
-    mx[i] = 4 + i * 5; my[i] = 1
+    mx[i] = 3 + i * 4; my[i] = 1
     mvx[i] = (rand() > 0.5) ? 1 : -1
   }
 
@@ -20,7 +20,6 @@ BEGIN {
     }
   }
 
-  printf "\033[?25l"
   winner = 0
 
   for (step = 1; step <= 9000; step++) {
@@ -54,7 +53,7 @@ BEGIN {
     if (camStart > TH - VH) camStart = TH - VH
 
     secs = int(step / 15)
-    printf "%s   🏁 10-MIN MARBLE RACE (%02d:%02d) 🏁\n", CLEAR, int(secs/60), secs%60
+    printf "%s  MARBLE RACE (%02d:%02d)\n", CLEAR, int(secs/60), secs%60
 
     for (r = 0; r < VH; r++) {
       wy = camStart + r
@@ -64,7 +63,7 @@ BEGIN {
         if (wy == TH - 1) ch = "="
         else if ((x "," wy) in obs) ch = obs[x "," wy]
         for (i = 1; i <= 6; i++) {
-          if (mx[i] == x && my[i] == wy) ch = col[i] "●" RESET
+          if (mx[i] == x && my[i] == wy) ch = col[i] "@" RESET
         }
         line = line ch
       }
@@ -72,12 +71,19 @@ BEGIN {
     }
 
     if (winner) {
-      printf "\n  🏆 Marble #%d WINS!\n\033[?25h", winner
+      printf "  Marble #%d WINS!\n", winner
+      printf "ENDFRAME\n"
       exit
     } else {
-      printf "\n  Depth: %dm / %dm (Ctrl+C to quit)\n", leadY, TH
+      printf "  Depth: %dm / %dm (Ctrl+C)\n", leadY, TH
+      printf "ENDFRAME\n"
     }
-    system("sleep 0.066")
+    fflush()
   }
-  printf "\033[?25h"
-}'
+}' | while IFS= read -r line; do
+  if [ "$line" = "ENDFRAME" ]; then
+    read -t 0.066 -u 3 2>/dev/null || sleep 0.066
+  else
+    printf "%s\n" "$line"
+  fi
+done
